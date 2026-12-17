@@ -2954,7 +2954,12 @@ public sealed partial class RenderHost : IDisposable
             // pose arrives via the world delta; driving the local brain too
             // would fight the stream. It still holds its rail/inventory slot.
             if (m.IsNetworkOwned) continue;
-            m.Actor.Host.TickOverride(dt);
+            // NOTE: party members' chore_override is already drained once per
+            // fixed tick at RenderHost.cs:26516 (all _actors pass through it
+            // before the IsPartyMember skip). Ticking it again here would
+            // drain swing/cast overrides at 2x real time and chop melee/cast
+            // animations short — same class of bug as the player's duplicate
+            // TickOverride that was removed above.
             var follower = m.Brain.Wander.Follower;
             // SC-NAV-PARTIAL-PATH — members execute player orders, so their
             // followers get the same opt-in partial-path the hero has.
@@ -26761,9 +26766,6 @@ void main()
                 // PC doesn't snap to +Z on arrival.
                 if (_player is not null && _playerFollower is not null && !_player.IsDead)
                 {
-                    // Phase 12-SC-2 — drain the player's chore_attack override
-                    // on the same fixed-step cadence the brains use.
-                    _player.Actor.Host.TickOverride((float)stepSec);
                     var before = _playerFollower.Position;
                     _playerFollower.Tick((float)stepSec);
                     var after = _playerFollower.Position;
